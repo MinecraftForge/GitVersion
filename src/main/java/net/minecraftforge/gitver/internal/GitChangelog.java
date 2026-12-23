@@ -36,17 +36,18 @@ final class GitChangelog {
      * @param start         The commit hash of the commit to use as the beginning of the changelog.
      * @param end           The commit hash of the commit to use as the end of the changelog.
      * @param tagPrefix     The tag prefix to filter tags with.
-     * @param filter        The filter to decide how to ignore certain commits.
+     * @param includePaths  The paths to include in the changelog (commits outside these are dropped).
+     * @param excludePaths  The paths to exclude from the changelog (these always win over includes).
      * @return A multiline changelog string.
      */
-    static String generateChangelogFromTo(Git git, String repositoryUrl, boolean plainText, RevCommit start, RevCommit end, @Nullable String tagPrefix, Iterable<String> filter) throws GitAPIException, IOException {
+    static String generateChangelogFromTo(Git git, String repositoryUrl, boolean plainText, RevCommit start, RevCommit end, @Nullable String tagPrefix, Iterable<String> includePaths, Iterable<String> excludePaths) throws GitAPIException, IOException {
         var endCommitHash = end.toObjectId().getName(); //Grab the commit hash of the end commit.
         var startCommitHash = start.toObjectId().getName(); //Grab the commit hash of the start commit.
 
         var changeLogName = Util.replace(git.getRepository().getFullBranch(), s -> s.replace("refs/heads/", "")); //Generate a changelog name from the current branch.
 
         var tagMap = GitUtils.getCommitToTagMap(git, tagPrefix); //Grab a map between commits and tag names.
-        var log = Util.toList(GitUtils.getCommitLogFromTo(git, tagMap, start, end, tagPrefix, filter)); //Get all commits between the start and the end.
+        var log = Util.toList(GitUtils.getCommitLogFromTo(git, tagMap, start, end, tagPrefix, includePaths, excludePaths)); //Get all commits between the start and the end.
         tagMap = Util.removePrefix(tagMap, tagPrefix); // Reassign with a new map that removes the prefix
 
         var versionMap = GitUtils.buildVersionMap(log, tagMap); //And generate a version map from this. Mapping each commit to a unique version.
