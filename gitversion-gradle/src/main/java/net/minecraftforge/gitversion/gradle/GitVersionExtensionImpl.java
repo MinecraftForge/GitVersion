@@ -36,7 +36,7 @@ abstract class GitVersionExtensionImpl implements GitVersionExtensionInternal {
 
     // Lazy task caches to prevent double-registration.
     private TaskProvider<GitVersionReportData> versionReportData;
-    private TaskProvider<PrintProjectVersions> printProjectVersions;
+    private TaskProvider<VersionReport> versionReport;
 
     protected abstract @Inject Project getGradleProject();
 
@@ -116,11 +116,11 @@ abstract class GitVersionExtensionImpl implements GitVersionExtensionInternal {
 
     /* TASKS */
 
-    /// Lazily creates and caches the `gitversionReportData` task for this project.
+    /// Lazily creates and caches the `versionReportData` task for this project.
     TaskProvider<GitVersionReportData> getVersionReportData() {
         if (this.versionReportData == null) {
             var project = this.getGradleProject();
-            this.versionReportData = project.getTasks().register("gitversionReportData", GitVersionReportData.class, task -> {
+            this.versionReportData = project.getTasks().register("versionReportData", GitVersionReportData.class, task -> {
                 task.getProjectPath().convention(project.getPath());
                 task.getIsRoot().convention(project == project.getRootProject());
                 task.getProjectVersion().convention(project.provider(() -> String.valueOf(project.getVersion())));
@@ -134,17 +134,20 @@ abstract class GitVersionExtensionImpl implements GitVersionExtensionInternal {
     }
 
     @Override
-    public TaskProvider<PrintProjectVersions> printProjectVersions() {
-        if (this.printProjectVersions != null)
-            return this.printProjectVersions;
+    public TaskProvider<VersionReport> versionReport() {
+        if (this.versionReport != null)
+            return this.versionReport;
 
         var project = this.getGradleProject();
         var root = project.getRootProject();
 
-        this.printProjectVersions = project.getTasks().register("printProjectVersions", PrintProjectVersions.class, task -> {
-            task.setDescription("Prints the git-computed version for the root project and every subproject. Use -PpvHelp for usage and a worked example. gitversion = <tag>.<offset>; offset 0 = the repo sits exactly on that project tag.");
+        this.versionReport = project.getTasks().register("versionReport", VersionReport.class, task -> {
+            task.setDescription("Prints the git-computed version for the root project and every subproject. Concise by default (project and version); use -PversionReportVerbose for the full table, -PversionReportHelp for usage and a worked example. gitversion = <tag>.<offset>; offset 0 = the repo sits exactly on that project tag.");
             task.setGroup("git");
-            task.getHelp().convention(project.hasProperty("pvHelp"));
+            if (project.hasProperty("versionReportVerbose"))
+                task.getVerbose().set(true);
+            if (project.hasProperty("versionReportHelp"))
+                task.getHelp().set(true);
 
             // Root's own data: direct reference to its own task's output.
             task.getDataFiles().from(this.getVersionReportData());
@@ -156,7 +159,7 @@ abstract class GitVersionExtensionImpl implements GitVersionExtensionInternal {
             }
         });
 
-        return this.printProjectVersions;
+        return this.versionReport;
     }
 
     /* IMPL DELEGATION */

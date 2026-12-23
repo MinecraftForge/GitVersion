@@ -25,8 +25,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/// Prints the git-computed version of the root project and every subproject (at any depth), so a
+/// Reports the git-computed version of the root project and every subproject (at any depth), so a
 /// maintainer can see per-project freshness at a glance.
+///
+/// Concise by default: only the project and version columns. Enable `verbose` (or run with
+/// `-PversionReportVerbose`) for the full table (tag, offset, published) plus the explanation and
+/// summary lines.
 ///
 /// The plugin only computes the `<tag>.<offset>` part of a version; a consuming build may
 /// place a prefix in front of it (for example a platform version).
@@ -35,10 +39,12 @@ import java.util.stream.Collectors;
 /// as a file through the `provideFile`/`consumeFile` outgoing-configuration bridge, so
 /// this task never touches another project's task graph at execution time.
 @UntrackedTask(because = "Prints computed versions to the build log; it produces no outputs to cache.")
-public abstract class PrintProjectVersions extends DefaultTask {
+public abstract class VersionReport extends DefaultTask {
 
     @Inject
-    public PrintProjectVersions() {
+    public VersionReport() {
+        this.getVerbose().convention(false);
+        this.getHelp().convention(false);
     }
 
     @InputFiles
@@ -46,10 +52,13 @@ public abstract class PrintProjectVersions extends DefaultTask {
     public abstract ConfigurableFileCollection getDataFiles();
 
     @Input
+    public abstract Property<Boolean> getVerbose();
+
+    @Input
     public abstract Property<Boolean> getHelp();
 
     @TaskAction
-    public void print() throws IOException {
+    public void report() throws IOException {
         var log = this.getLogger();
 
         if (this.getHelp().get()) {
@@ -66,13 +75,33 @@ public abstract class PrintProjectVersions extends DefaultTask {
         }
 
         if (rows.isEmpty()) {
-            log.lifecycle("printProjectVersions: no project version data found");
+            log.lifecycle("versionReport: no project version data found");
             return;
         }
 
         // Sort by name for stable output.
         rows.sort(Comparator.comparing(r -> r.name));
 
+        if (this.getVerbose().get())
+            printVerbose(log, rows);
+        else
+            printConcise(log, rows);
+    }
+
+    /// Concise output: only the project and version columns, no explanation or summary lines.
+    private static void printConcise(Logger log, List<RowData> rows) {
+        var table = new MarkdownTable("project", "version");
+        for (var row : rows) {
+            var name = row.isRoot ? "root" : row.name;
+            var version = row.unseeded ? "(not tagged yet)" : row.version;
+            table.addRow(name, version);
+        }
+        log.lifecycle(table.render());
+    }
+
+    /// Verbose output: the full table (tag, offset, published) plus the explanation, the summary,
+    /// and guidance for any projects that have not been tagged yet.
+    private static void printVerbose(Logger log, List<RowData> rows) {
         // Determine the root version for the "published" column.
         String rootVer = null;
         for (var row : rows) {
@@ -120,7 +149,7 @@ public abstract class PrintProjectVersions extends DefaultTask {
                 var pfx = (u[1] == null || u[1].isEmpty()) ? "" : u[1];
                 log.lifecycle("  " + u[0] + "   git tag " + pfx + "<version> <commit>   (e.g.  git tag " + pfx + "1.0 HEAD)");
             }
-            log.lifecycle("Anchor each at the commit to start from, then re-run printProjectVersions.");
+            log.lifecycle("Anchor each at the commit to start from, then re-run versionReport.");
         }
     }
 
@@ -168,7 +197,10 @@ public abstract class PrintProjectVersions extends DefaultTask {
     }
 
     private static void help(Logger log) {
-        log.lifecycle("printProjectVersions  -  show the git-computed version of the root project and every subproject.");
+        log.lifecycle("versionReport  -  show the git-computed version of the root project and every subproject.");
+        log.lifecycle("");
+        log.lifecycle("Concise (default) prints only the project and version columns.");
+        log.lifecycle("Verbose adds the tag, offset, and whether each project is versioned independently.");
         log.lifecycle("");
         log.lifecycle("gitversion = <tag>.<offset>");
         log.lifecycle("  <tag>     the tag you created for that project (e.g. 1.0)");
@@ -180,9 +212,16 @@ public abstract class PrintProjectVersions extends DefaultTask {
         log.lifecycle("the plugin itself only computes the <tag>.<offset> part.");
         log.lifecycle("");
         log.lifecycle("Run it:");
-        log.lifecycle("    ./gradlew printProjectVersions");
+        log.lifecycle("    ./gradlew versionReport");
+        log.lifecycle("    ./gradlew versionReport -PversionReportVerbose   # full table");
         log.lifecycle("");
-        log.lifecycle("Example output (trimmed):");
+        log.lifecycle("Concise example output (trimmed):");
+        log.lifecycle("    project   version");
+        log.lifecycle("    root      66.1.10");
+        log.lifecycle("    core      1.0.2");
+        log.lifecycle("    language  3.0.3");
+        log.lifecycle("");
+        log.lifecycle("Verbose example output (trimmed):");
         log.lifecycle("    project   version     tag    offset  published");
         log.lifecycle("    root      66.1.10     66.1   10      inherit");
         log.lifecycle("    core      1.0.2       1.0    2       yes");

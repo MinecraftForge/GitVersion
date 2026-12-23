@@ -20,14 +20,14 @@ import java.nio.file.Files;
 
 /// Writes this project's git-version data (name, version, tag, offset, isRoot, tagPrefix) to a file.
 /// The file is exposed as an outgoing artifact (via `GitVersionExtensionImpl.provideFile`) so
-/// the root's `printProjectVersions` task can aggregate every project's rows without touching
+/// the root's `versionReport` task can aggregate every project's rows without touching
 /// any other project's task graph at execution time.
 ///
 /// Isolated-projects and configuration-cache safe: the `GitVersion` object is a serializable
 /// `ValueSource` (resolves at execution time), and the project's version / path / isRoot are
 /// simple serializable properties captured at configuration time.
 @UntrackedTask(because = "Its single output is a report-data file consumed by the root's "
-    + "printProjectVersions task; the content is derived from git at execution time "
+    + "versionReport task; the content is derived from git at execution time "
     + "and is not meant to be cached or tracked.")
 public abstract class GitVersionReportData extends DefaultTask {
 
@@ -49,7 +49,7 @@ public abstract class GitVersionReportData extends DefaultTask {
     @Inject
     public GitVersionReportData() {
         this.setGroup("git");
-        this.setDescription("Writes this project's git-version data to a file for the root's printProjectVersions task.");
+        this.setDescription("Writes this project's git-version data to a file for the root's versionReport task.");
     }
 
     @TaskAction

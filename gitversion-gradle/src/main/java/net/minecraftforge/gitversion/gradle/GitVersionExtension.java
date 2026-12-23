@@ -31,10 +31,12 @@ public sealed interface GitVersionExtension extends GitVersion permits GitVersio
 
     /* TASKS */
 
-    /// Registers a `printProjectVersions` task that prints the computed version for the root project
-    /// and every subproject, so a maintainer can see per-project freshness at a glance.
+    /// Registers a `versionReport` task that prints the computed version for the root project and
+    /// every subproject, so a maintainer can see per-project freshness at a glance.
     ///
-    /// Run `./gradlew printProjectVersions` (or `-PpvHelp` for usage and a worked example).
+    /// Concise by default (project and version only). Run `./gradlew versionReport` for the short
+    /// table, or with `-PversionReportVerbose` for the full table (tag, offset, published) plus the
+    /// explanation and summary lines. Use `-PversionReportHelp` for usage and a worked example.
     ///
     /// Isolated-projects and configuration-cache safe: each project's version data is exchanged as a
     /// file through the outgoing-configuration bridge (`provideFile`/`consumeFile`), so the
@@ -43,5 +45,5 @@ public sealed interface GitVersionExtension extends GitVersion permits GitVersio
     /// **Not isolated-project compatible for registration.** This is a debugging aid for verifying
     /// GitVersion setup; it requires a full `Project` at configuration time to enumerate subprojects
     /// and register the per-project data tasks. The *execution* is isolated-project safe.
-    TaskProvider<? extends Task> printProjectVersions();
+    TaskProvider<? extends Task> versionReport();
 }
