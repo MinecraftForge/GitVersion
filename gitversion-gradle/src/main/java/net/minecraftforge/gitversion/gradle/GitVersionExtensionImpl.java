@@ -99,7 +99,7 @@ abstract class GitVersionExtensionImpl implements GitVersionExtensionInternal {
         return consumers.computeIfAbsent(cfgName, prefix -> {
             var projectRef = this.getGradleProject();
             var deps = projectRef.getConfigurations().dependencyScope(prefix + "Dependencies");
-            var projectDep = projectRef.getDependencyFactory().create(project);
+            var projectDep = projectRef.getDependencies().project(Map.of("path", project.getPath()));
             projectRef.getDependencies().add(deps.getName(), projectDep);
 
             return projectRef.getConfigurations().resolvable(prefix, cfg -> {
